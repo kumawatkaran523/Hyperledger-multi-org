@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Certificate Management System</title>
+    <link
+      rel="stylesheet"
+      href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"
+    />
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+  </head>
+  <body>
+    <div class="container mt-5">
+      <h1>Digital Certificate Management System</h1>
+
+      <div class="card mt-4">
+        <div class="card-header">
+          <ul class="nav nav-tabs card-header-tabs">
+            <li class="nav-item">
+              <a class="nav-link active" id="view-tab" href="#"
+                >View Certificates</a
+              >
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" id="issue-tab" href="#">Issue Certificate</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" id="verify-tab" href="#"
+                >Verify Certificate</a
+              >
+            </li>
+          </ul>
+        </div>
+        <div class="card-body">
+          <div id="view-panel">
+            <h5>All Certificates</h5>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Certificate ID</th>
+                  <th>Student ID</th>
+                  <th>Issuer</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="certificates-table">
+                <!-- Certificates will be loaded here -->
+              </tbody>
+            </table>
+          </div>
+
+          <div id="issue-panel" style="display: none">
+            <h5>Issue New Certificate</h5>
+            <form id="issue-form">
+              <div class="form-group">
+                <label>Student ID</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="student-id"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label>Certificate ID</label>
+                <input type="text" class="form-control" id="cert-id" required />
+              </div>
+              <div class="form-group">
+                <label>Certificate Hash</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="cert-hash"
+                  required
+                />
+              </div>
+              <button type="submit" class="btn btn-primary">
+                Issue Certificate
+              </button>
+            </form>
+          </div>
+
+          <div id="verify-panel" style="display: none">
+            <h5>Verify Certificate</h5>
+            <form id="verify-form">
+              <div class="form-group">
+                <label>Certificate ID</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="verify-cert-id"
+                  required
+                />
+              </div>
+              <button type="submit" class="btn btn-primary">Verify</button>
+            </form>
+            <div id="verify-result" class="mt-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Tab switching logic
+      $("#view-tab").click(function () {
+        $("#view-panel").show();
+        $("#issue-panel, #verify-panel").hide();
+        $(".nav-link").removeClass("active");
+        $(this).addClass("active");
+        loadCertificates();
+      });
+
+      $("#issue-tab").click(function () {
+        $("#issue-panel").show();
+        $("#view-panel, #verify-panel").hide();
+        $(".nav-link").removeClass("active");
+        $(this).addClass("active");
+      });
+
+      $("#verify-tab").click(function () {
+        $("#verify-panel").show();
+        $("#view-panel, #issue-panel").hide();
+        $(".nav-link").removeClass("active");
+        $(this).addClass("active");
+      });
+
+      // Load certificates
+      function loadCertificates() {
+        $.get("http://localhost:3000/api/certificates", function (data) {
+          const tableBody = $("#certificates-table");
+          tableBody.empty();
+
+          data.forEach((cert) => {
+            tableBody.append(`
+                        <tr>
+                            <td>${cert.certID}</td>
+                            <td>${cert.studentID}</td>
+                            <td>${cert.issuer}</td>
+                            <td>
+                                <button class="btn btn-sm btn-info verify-btn" data-id="${cert.certID}">Verify</button>
+                            </td>
+                        </tr>
+                    `);
+          });
+        }).fail(function (error) {
+          console.error("Error loading certificates:", error);
+          alert("Failed to load certificates");
+        });
+      }
+
+      // Issue certificate form submission
+      $("#issue-form").submit(function (e) {
+        e.preventDefault();
+        const data = {
+          studentID: $("#student-id").val(),
+          certID: $("#cert-id").val(),
+          certHash: $("#cert-hash").val(),
+          issuer: "UniversityOrg", // Hardcoded for simplicity
+        };
+
+        $.ajax({
+          url: "/api/certificates",
+          type: "POST",
+          contentType: "application/json",
+          data: JSON.stringify(data),
+          success: function () {
+            alert("Certificate issued successfully");
+            $("#issue-form")[0].reset();
+            // Switch to view tab
+            $("#view-tab").click();
+          },
+          error: function (error) {
+            console.error("Error issuing certificate:", error);
+            alert("Failed to issue certificate");
+          },
+        });
+      });
+
+      // Verify certificate form submission
+      $("#verify-form").submit(function (e) {
+        e.preventDefault();
+        const certID = $("#verify-cert-id").val();
+
+        $.get(`/api/certificates/verify/${certID}`, function (data) {
+          if (data.valid) {
+            $("#verify-result").html(`
+                        <div class="alert alert-success">
+                            Certificate ${certID} is valid!
+                        </div>
+                    `);
+          } else {
+            $("#verify-result").html(`
+                        <div class="alert alert-danger">
+                            Certificate ${certID} is not valid.
+                        </div>
+                    `);
+          }
+        }).fail(function (error) {
+          console.error("Error verifying certificate:", error);
+          $("#verify-result").html(`
+                    <div class="alert alert-danger">
+                        Error: ${
+                          error.responseJSON?.error ||
+                          "Could not verify certificate"
+                        }
+                    </div>
+                `);
+        });
+      });
+
+      // Initial load
+      loadCertificates();
+    </script>
+  </body>
+</html>
